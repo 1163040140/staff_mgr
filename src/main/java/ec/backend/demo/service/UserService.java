@@ -1,9 +1,11 @@
 package ec.backend.demo.service;
 
+import ec.backend.demo.common.BusinessException;
 import ec.backend.demo.common.Result;
 import ec.backend.demo.dto.UserCreateDto;
 import ec.backend.demo.dto.UserDeptDTO;
 import ec.backend.demo.dto.UserUpdateDto;
+import ec.backend.demo.entity.SysOperationLog;
 import ec.backend.demo.entity.SysUser;
 import ec.backend.demo.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
@@ -14,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Date;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -28,6 +30,9 @@ public class UserService extends ServiceImpl<UserMapper, SysUser> {
     private RedisTemplate redisTemplate;
 
     private BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+
+    @Autowired
+    private SysOperationLogService operationLogService;
 
     public Page<SysUser> getUserPage(int pageNum, int pageSize, String username, Integer status) {
         Page<SysUser> page = new Page<>(pageNum, pageSize);
@@ -99,6 +104,7 @@ public class UserService extends ServiceImpl<UserMapper, SysUser> {
      * @param createDto 用户创建数据
      * @return 操作结果
      */
+    @Transactional(rollbackFor = Exception.class)
     public Result<String> createUser(UserCreateDto createDto) {
         // 1. 检查用户名是否已存在
         SysUser existUser = userMapper.selectOne(new LambdaQueryWrapper<SysUser>()
@@ -120,10 +126,19 @@ public class UserService extends ServiceImpl<UserMapper, SysUser> {
         // 3. 插入数据库
         boolean saved = this.save(sysUser);
 
+        //新增用户操作记录
+        SysOperationLog sysOperationLog = new SysOperationLog();
+        sysOperationLog.setUserId(sysUser.getId());
+        sysOperationLog.setAction("create");
+        boolean insert = operationLogService.save(sysOperationLog);
+        if (!insert) {
+            throw new BusinessException(400,"新增用户操作记录失败");
+        }
+
         if (saved) {
             return Result.ok("新增成功");
         } else {
-            return Result.fail("新增失败");
+            throw new BusinessException(400,"新增用户失败");
         }
     }
 }

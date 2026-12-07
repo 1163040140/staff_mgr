@@ -23,7 +23,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/auth/login/**",              // 你的登录接口路径
                         "/swagger-ui/**",         // Swagger 页面
                         "/v3/api-docs/**",        // Swagger 数据
-                        "/error"                  // 默认错误页面
+                        "/error",                  // 默认错误页面
+                        "/api/user/create"
                 );
     }
 }
